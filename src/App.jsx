@@ -1812,7 +1812,6 @@ const PaymentModal = ({
     phoneNumber: "",
     operator: "airtel",
   });
-  const [paymentMethod, setPaymentMethod] = useState("card");
   const [processing, setProcessing] = useState(false);
   const [errors, setErrors] = useState({});
   useEffect(() => {
@@ -1833,39 +1832,6 @@ const PaymentModal = ({
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
-  };
-  const handleStripeSuccess = async (paymentMethod) => {
-    try {
-      const { data: paymentRecord, error: paymentError } = await supabase
-        .from("payments")
-        .insert([
-          {
-            user_id: user.id,
-            amount: amount,
-            payment_method: "card",
-            payment_type: type,
-            item_id: itemId,
-            status: "completed",
-            transaction_id: `STRIPE-${Date.now()}`,
-            card_last_four: paymentMethod.card.last4,
-            card_brand: paymentMethod.card.brand,
-          },
-        ])
-        .select()
-        .single();
-      if (paymentError) throw paymentError;
-
-      showToast(
-        `Payment of MWK ${amount.toLocaleString()} successful!`,
-        "success"
-      );
-      onSuccess(paymentRecord);
-      onClose();
-    } catch (err) {
-      showToast(`Payment failed: ${err.message}`, "error");
-    } finally {
-      setProcessing(false);
-    }
   };
   const handleMobileMoneyPayment = async (e) => {
     e.preventDefault();
@@ -2031,130 +1997,94 @@ const PaymentModal = ({
           </div>
         </div>
 
-        <div className="flex space-x-3 mb-6">
-          <button
-            onClick={() => setPaymentMethod("card")}
-            className={`flex-1 py-3 rounded-lg font-bold text-sm transition-all ${
-              paymentMethod === "card"
-                ? "bg-red-500 text-white"
-                : "bg-zinc-800 text-gray-400 hover:bg-zinc-700"
-            }`}
-          >
-            <CreditCard className="w-4 h-4 inline mr-2" />
-            CARD
-          </button>
-          <button
-            onClick={() => setPaymentMethod("mobile")}
-            className={`flex-1 py-3 rounded-lg font-bold text-sm transition-all ${
-              paymentMethod === "mobile"
-                ? "bg-red-500 text-white"
-                : "bg-zinc-800 text-gray-400 hover:bg-zinc-700"
-            }`}
-          >
-            <Smartphone className="w-4 h-4 inline mr-2" />
-            MOBILE MONEY
-          </button>
-        </div>
-
-        {paymentMethod === "card" ? (
-          <Elements stripe={stripePromise}>
-            <StripeCardForm
-              onSuccess={handleStripeSuccess}
-              amount={amount}
-              processing={processing}
-              setProcessing={setProcessing}
-            />
-          </Elements>
-        ) : (
-          <form onSubmit={handleMobileMoneyPayment} className="space-y-4">
-            <div>
-              <label className="block text-sm font-bold text-gray-300 mb-2">
-                SELECT OPERATOR
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPaymentData({ ...paymentData, operator: "airtel" })
-                  }
-                  className={`py-3 rounded-lg font-bold text-sm transition-all ${
-                    paymentData.operator === "airtel"
-                      ? "bg-red-500 text-white"
-                      : "bg-zinc-800 text-gray-400 hover:bg-zinc-700"
-                  }`}
-                >
-                  AIRTEL MONEY
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPaymentData({ ...paymentData, operator: "mpamba" })
-                  }
-                  className={`py-3 rounded-lg font-bold text-sm transition-all ${
-                    paymentData.operator === "mpamba"
-                      ? "bg-red-500 text-white"
-                      : "bg-zinc-800 text-gray-400 hover:bg-zinc-700"
-                  }`}
-                >
-                  TNM MPAMBA
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-bold text-gray-300 mb-2">
-                MOBILE NUMBER
-              </label>
-              <input
-                type="tel"
-                value={paymentData.phoneNumber}
-                onChange={(e) =>
-                  setPaymentData({
-                    ...paymentData,
-                    phoneNumber: e.target.value,
-                  })
+        <form onSubmit={handleMobileMoneyPayment} className="space-y-4">
+          <div>
+            <label className="block text-sm font-bold text-gray-300 mb-2">
+              SELECT OPERATOR
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setPaymentData({ ...paymentData, operator: "airtel" })
                 }
-                className={`w-full px-4 py-3 bg-black border-2 ${
-                  errors.phoneNumber ? "border-red-500" : "border-zinc-700"
-                } rounded-lg text-white focus:border-red-500 focus:outline-none transition-colors`}
-                placeholder="0888414728"
-              />
-              {errors.phoneNumber && (
-                <p className="text-red-400 text-xs mt-1">
-                  {errors.phoneNumber}
-                </p>
-              )}
-              <p className="text-xs text-gray-500 mt-2">
-                A payment request will be sent to your mobile money account
+                className={`py-3 rounded-lg font-bold text-sm transition-all ${
+                  paymentData.operator === "airtel"
+                    ? "bg-red-500 text-white"
+                    : "bg-zinc-800 text-gray-400 hover:bg-zinc-700"
+                }`}
+              >
+                AIRTEL MONEY
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setPaymentData({ ...paymentData, operator: "mpamba" })
+                }
+                className={`py-3 rounded-lg font-bold text-sm transition-all ${
+                  paymentData.operator === "mpamba"
+                    ? "bg-red-500 text-white"
+                    : "bg-zinc-800 text-gray-400 hover:bg-zinc-700"
+                }`}
+              >
+                TNM MPAMBA
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-bold text-gray-300 mb-2">
+              MOBILE NUMBER
+            </label>
+            <input
+              type="tel"
+              value={paymentData.phoneNumber}
+              onChange={(e) =>
+                setPaymentData({
+                  ...paymentData,
+                  phoneNumber: e.target.value,
+                })
+              }
+              className={`w-full px-4 py-3 bg-black border-2 ${
+                errors.phoneNumber ? "border-red-500" : "border-zinc-700"
+              } rounded-lg text-white focus:border-red-500 focus:outline-none transition-colors`}
+              placeholder="0888414728"
+            />
+            {errors.phoneNumber && (
+              <p className="text-red-400 text-xs mt-1">
+                {errors.phoneNumber}
               </p>
-            </div>
+            )}
+            <p className="text-xs text-gray-500 mt-2">
+              A payment request will be sent to your mobile money account
+            </p>
+          </div>
 
-            <div className="flex items-center space-x-2 text-xs text-gray-400 bg-zinc-900/50 p-3 rounded-lg">
-              <Shield className="w-4 h-4 text-green-500" />
-              <span>
-                Secured by PayChangu - Your payment is encrypted and secure
-              </span>
-            </div>
+          <div className="flex items-center space-x-2 text-xs text-gray-400 bg-zinc-900/50 p-3 rounded-lg">
+            <Shield className="w-4 h-4 text-green-500" />
+            <span>
+              Secured by PayChangu - Your payment is encrypted and secure
+            </span>
+          </div>
 
-            <button
-              type="submit"
-              disabled={processing}
-              className="w-full bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white py-4 rounded-lg font-black uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center shadow-lg shadow-red-500/30"
-            >
-              {processing ? (
-                <div className="flex items-center justify-center gap-2">
-                  <LoadingSpinner size="sm" />
-                  <span>PROCESSING</span>
-                </div>
-              ) : (
-                <div className="flex items-center justify-center gap-2">
-                  <Lock className="w-5 h-5" />
-                  <span>PAY MWK {amount.toLocaleString()}</span>
-                </div>
-              )}
-            </button>
-          </form>
-        )}
+          <button
+            type="submit"
+            disabled={processing}
+            className="w-full bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white py-4 rounded-lg font-black uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center shadow-lg shadow-red-500/30"
+          >
+            {processing ? (
+              <div className="flex items-center justify-center gap-2">
+                <LoadingSpinner size="sm" />
+                <span>PROCESSING</span>
+              </div>
+            ) : (
+              <div className="flex items-center justify-center gap-2">
+                <Lock className="w-5 h-5" />
+                <span>PAY MWK {amount.toLocaleString()}</span>
+              </div>
+            )}
+          </button>
+        </form>
       </div>
     </div>
   );
