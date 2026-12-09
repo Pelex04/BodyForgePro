@@ -66,6 +66,8 @@ const stripePromise = stripePublishableKey
   ? loadStripe(stripePublishableKey)
   : null;
 
+const MIN_PASSWORD_LENGTH = 8;
+
 const PAYCHANGU_API = "https://unipod-server-1.onrender.com/api";
 
 const Toast = ({ message, type, onClose }) => {
@@ -2246,8 +2248,13 @@ const AuthModal = ({ isOpen, onClose, onSuccess, showToast }) => {
     if (!formData.email.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)) {
       newErrors.email = "Invalid email format";
     }
-    if (formData.password.length < 6) {
-      newErrors.password = "Password must be at least 6 characters";
+    if (isLogin) {
+      // Existing accounts may predate the current rule, so only require a value.
+      if (!formData.password) {
+        newErrors.password = "Password is required";
+      }
+    } else if (formData.password.length < MIN_PASSWORD_LENGTH) {
+      newErrors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
     }
     if (!isLogin) {
       if (!formData.name.trim()) newErrors.name = "Name is required";
@@ -2610,8 +2617,11 @@ const ResetPasswordPage = ({ showToast }) => {
   const handleResetPassword = async (e) => {
     e.preventDefault();
 
-    if (newPassword.length < 6) {
-      showToast("Password must be at least 6 characters", "warning");
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      showToast(
+        `Password must be at least ${MIN_PASSWORD_LENGTH} characters`,
+        "warning"
+      );
       return;
     }
 
