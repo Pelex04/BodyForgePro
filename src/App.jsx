@@ -2050,7 +2050,6 @@ const PaymentModal = ({
                 ? "bg-red-500 text-white"
                 : "bg-zinc-800 text-gray-400 hover:bg-zinc-700"
             }`}
-            MContinue
           >
             <Smartphone className="w-4 h-4 inline mr-2" />
             MOBILE MONEY
