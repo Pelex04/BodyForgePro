@@ -3,6 +3,7 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { startPayment, waitForPayment } from "./lib/payments";
 import {
   Menu,
   Calendar,
@@ -68,7 +69,6 @@ const stripePromise = stripePublishableKey
 
 const MIN_PASSWORD_LENGTH = 8;
 
-const PAYCHANGU_API = "https://unipod-server-1.onrender.com/api";
 
 const Toast = ({ message, type, onClose }) => {
   const icons = {
@@ -504,29 +504,13 @@ const ClassesSection = ({
   }
 };
 
-  const handlePaymentSuccess = async (paymentRecord) => {
-    const bookingDate = new Date().toISOString().split("T")[0];
-    const bookingTime = "10:00:00";
-
-    const { error } = await supabase.from("class_bookings").insert([
-      {
-        user_id: user.id,
-        class_id: selectedClass.id,
-        booking_date: bookingDate,
-        booking_time: bookingTime,
-        payment_id: paymentRecord.id,
-      },
-    ]);
-
-    if (!error) {
-      showToast(`${selectedClass.title} booked successfully!`, "success");
-      setBookingQuotas({
-        ...bookingQuotas,
-        classes: bookingQuotas.classes + 1,
-      });
-    } else {
-      showToast(`Booking failed: ${error.message}`, "error");
-    }
+  const handlePaymentSuccess = async () => {
+    // The booking is created on the server once the payment is confirmed.
+    showToast(`${selectedClass.title} booked successfully!`, "success");
+    setBookingQuotas({
+      ...bookingQuotas,
+      classes: bookingQuotas.classes + 1,
+    });
     setShowPayment(false);
   };
 
@@ -802,30 +786,13 @@ const TrainersSection = ({
   }
 };
 
-  const handlePaymentSuccess = async (paymentRecord) => {
-    const sessionDate = new Date().toISOString().split("T")[0];
-    const sessionTime = "14:00:00";
-
-    const { error } = await supabase.from("trainer_sessions").insert([
-      {
-        user_id: user.id,
-        trainer_id: selectedTrainer.id,
-        session_date: sessionDate,
-        session_time: sessionTime,
-        notes: "Initial consultation",
-        payment_id: paymentRecord.id,
-      },
-    ]);
-
-    if (!error) {
-      showToast(`Session booked with ${selectedTrainer.name}!`, "success");
-      setBookingQuotas({
-        ...bookingQuotas,
-        trainers: bookingQuotas.trainers + 1,
-      });
-    } else {
-      showToast(`Booking failed: ${error.message}`, "error");
-    }
+  const handlePaymentSuccess = async () => {
+    // The session is created on the server once the payment is confirmed.
+    showToast(`Session booked with ${selectedTrainer.name}!`, "success");
+    setBookingQuotas({
+      ...bookingQuotas,
+      trainers: bookingQuotas.trainers + 1,
+    });
     setShowPayment(false);
   };
 
@@ -977,32 +944,22 @@ const MembershipSection = ({
     loadData();
   }, [user]);
 
-  const handlePaymentSuccess = async (paymentRecord) => {
-    const startDate = new Date().toISOString().split("T")[0];
-    const endDateObj = new Date();
-    endDateObj.setDate(endDateObj.getDate() + 30);
-    const endDate = endDateObj.toISOString().split("T")[0];
+  const handlePaymentSuccess = async () => {
+    // The membership is created on the server once the payment is confirmed.
+    const { data: membership } = await supabase
+      .from("user_memberships")
+      .select("*, membership_plans(*)")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-    const { error } = await supabase.from("user_memberships").insert([
-      {
-        user_id: user.id,
-        plan_id: selectedPlan.id,
-        start_date: startDate,
-        end_date: endDate,
-        status: "active",
-        payment_id: paymentRecord.id,
-      },
-    ]);
+    showToast(`${selectedPlan.name} membership activated!`, "success");
+    setUserMembership(membership ?? { membership_plans: selectedPlan });
 
-    if (!error) {
-      showToast(`${selectedPlan.name} membership activated!`, "success");
-      setUserMembership({ membership_plans: selectedPlan });
-
-      if (onMembershipChange) {
-        onMembershipChange();
-      }
-    } else {
-      showToast(`Membership activation failed: ${error.message}`, "error");
+    if (onMembershipChange) {
+      onMembershipChange();
     }
     setShowPayment(false);
   };
@@ -1815,7 +1772,15 @@ const PaymentModal = ({
     operator: "airtel",
   });
   const [processing, setProcessing] = useState(false);
+  const [statusText, setStatusText] = useState("");
   const [errors, setErrors] = useState({});
+  const cancelledRef = useRef(false);
+  useEffect(() => {
+    cancelledRef.current = false;
+    return () => {
+      cancelledRef.current = true;
+    };
+  }, []);
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = "hidden";
@@ -1829,144 +1794,60 @@ const PaymentModal = ({
   if (!isOpen) return null;
   const validateMobileMoney = () => {
     const newErrors = {};
-    if (!paymentData.phoneNumber.match(/^(0|265)?(88|99|89|88|98)\d{7}$/)) {
-      newErrors.phoneNumber = "Invalid phone number (e.g., 0888123456)";
+    const prefixes = paymentData.operator === "airtel" ? "98|99" : "88|89";
+    const pattern = new RegExp(`^(\\+?265|0)?(${prefixes})\\d{7}$`);
+    if (!pattern.test(paymentData.phoneNumber.replace(/[\s-]/g, ""))) {
+      newErrors.phoneNumber =
+        paymentData.operator === "airtel"
+          ? "Enter an Airtel Money number (e.g., 0991234567)"
+          : "Enter a TNM Mpamba number (e.g., 0881234567)";
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
   const handleMobileMoneyPayment = async (e) => {
     e.preventDefault();
-    if (!validateMobileMoney()) return;
+    if (processing || !validateMobileMoney()) return;
     setProcessing(true);
-    const transactionId = `GYM-${Date.now()}`;
+    setStatusText("STARTING");
 
     try {
-      let phone = paymentData.phoneNumber;
-      if (phone.startsWith("0")) {
-        phone = "+265" + phone.substring(1);
-      } else if (!phone.startsWith("+")) {
-        phone = "+265" + phone;
-      }
-
-      const response = await fetch(`${PAYCHANGU_API}/process-payment`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          amount: amount,
-          currency: "MWK",
-          email: user.email,
-          method: paymentData.operator === "airtel" ? "Airtel Money" : "Mpamba",
-          transaction_id: transactionId,
-          phone_number: phone,
-        }),
+      const paymentId = await startPayment(supabase, {
+        type,
+        itemId,
+        operator: paymentData.operator === "airtel" ? "airtel" : "tnm",
+        phone: paymentData.phoneNumber,
       });
 
-      const result = await response.json();
+      setStatusText("APPROVE ON YOUR PHONE");
+      showToast("Check your phone and approve the payment", "info");
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || "Payment failed");
+      const outcome = await waitForPayment(supabase, paymentId, {
+        isCancelled: () => cancelledRef.current,
+      });
+
+      if (outcome === "cancelled") return;
+
+      if (outcome === "completed") {
+        showToast("Payment successful!", "success");
+        await onSuccess();
+        onClose();
+      } else if (outcome === "failed") {
+        showToast("Payment was not completed. You have not been charged.", "error");
+      } else {
+        showToast(
+          "We are still waiting for confirmation. Your account will update once the payment is confirmed.",
+          "warning"
+        );
+        onClose();
       }
-
-      const { data: paymentRecord, error: paymentError } = await supabase
-        .from("payments")
-        .insert([
-          {
-            user_id: user.id,
-            amount: amount,
-            payment_method: "mobile_money",
-            payment_type: type,
-            item_id: itemId,
-            status: "pending",
-            transaction_id: transactionId,
-            phone_number: phone,
-          },
-        ])
-        .select()
-        .single();
-
-      if (paymentError) throw paymentError;
-
-      showToast("Payment initiated! Please authorize on your phone", "info");
-      setTimeout(
-        () => verifyPayment(transactionId, result.charge_id, paymentRecord),
-        5000
-      );
     } catch (err) {
       showToast(`Payment failed: ${err.message}`, "error");
-      setProcessing(false);
-    }
-  };
-  const verifyPayment = async (
-    txRef,
-    chargeId,
-    paymentRecord,
-    attemptCount = 0
-  ) => {
-    const maxAttempts = 20;
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 3000));
-      const response = await fetch(
-        `${PAYCHANGU_API}/verify-payment?charge_id=${chargeId}&tx_ref=${txRef}`
-      );
-      const result = await response.json();
-
-      const isSuccess =
-        result.status === "success" ||
-        result.status === "successful" ||
-        (result.message &&
-          (result.message.toLowerCase().includes("already") ||
-            result.message.toLowerCase().includes("authenticated") ||
-            result.message.toLowerCase().includes("completed") ||
-            result.message.toLowerCase().includes("successful")));
-
-      if (isSuccess) {
-        await supabase
-          .from("payments")
-          .update({ status: "completed" })
-          .eq("transaction_id", txRef);
-
-        showToast(
-          `Payment of MWK ${amount.toLocaleString()} successful!`,
-          "success"
-        );
-        onSuccess(paymentRecord);
-        onClose();
+    } finally {
+      if (!cancelledRef.current) {
         setProcessing(false);
-        return;
+        setStatusText("");
       }
-
-      if (
-        (result.status === "pending" || result.status === "processing") &&
-        attemptCount < maxAttempts
-      ) {
-        const remainingTime = Math.round((maxAttempts - attemptCount) * 3);
-        showToast(
-          `Waiting for payment... (${remainingTime}s remaining)`,
-          "info"
-        );
-        setTimeout(
-          () => verifyPayment(txRef, chargeId, paymentRecord, attemptCount + 1),
-          3000
-        );
-        return;
-      }
-
-      if (attemptCount >= maxAttempts) {
-        throw new Error(
-          "Payment verification timed out. Please check your payment status in your account."
-        );
-      } else {
-        throw new Error(result.message || "Payment failed");
-      }
-    } catch (err) {
-      await supabase
-        .from("payments")
-        .update({ status: "failed" })
-        .eq("transaction_id", txRef);
-
-      showToast(`Payment verification failed: ${err.message}`, "error");
-      setProcessing(false);
     }
   };
   return (
@@ -2077,7 +1958,7 @@ const PaymentModal = ({
             {processing ? (
               <div className="flex items-center justify-center gap-2">
                 <LoadingSpinner size="sm" />
-                <span>PROCESSING</span>
+                <span>{statusText || "PROCESSING"}</span>
               </div>
             ) : (
               <div className="flex items-center justify-center gap-2">
