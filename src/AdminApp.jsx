@@ -1,7 +1,5 @@
 
 
-/* eslint-disable react-hooks/exhaustive-deps */
-/* eslint-disable no-unused-vars */
 import React, { useState, useEffect, useCallback } from 'react';
 import { 
   Users, Settings, MessageSquare, Calendar, CreditCard, Dumbbell, 
@@ -290,7 +288,6 @@ const Modal = ({ isOpen, onClose, title, children, size = 'md' }) => {
 const AdminLogin = ({ onLoginSuccess, showToast }) => {
   const [credentials, setCredentials] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
-  const [adminUser, setAdminUser] = useState(null);
 
  
 
@@ -1524,7 +1521,7 @@ const loadBookings = async () => {
    
     const bookingsWithEmails = await Promise.all(
       (classBookings || []).map(async (booking) => {
-        const { data: profile, error } = await supabase
+        const { data: profile } = await supabase
           .from('profiles')
           .select('email')
           .eq('id', booking.user_id)
@@ -1539,7 +1536,7 @@ const loadBookings = async () => {
 
     const sessionsWithEmails = await Promise.all(
       (trainerSessions || []).map(async (session) => {
-        const { data: profile, error } = await supabase
+        const { data: profile } = await supabase
           .from('profiles')
           .select('email')
           .eq('id', session.user_id)
@@ -1934,12 +1931,7 @@ const sendResponse = async () => {
   }
 };
 
-const contactUser = (email, name) => {
- 
-  const subject = encodeURIComponent(`Re: Your BodyForge Inquiry`);
-  const body = encodeURIComponent(`Dear ${name},\n\nThank you for contacting BodyForge.\n\n`);
-  window.location.href = `mailto:${email}?subject=${subject}&body=${body}`;
-};  
+  
   const loadInquiries = async () => {
     try {
       const { data, error } = await supabase
@@ -2190,6 +2182,9 @@ const loadStats = async () => {
       .eq('status', 'completed');
 
    
+    const loadError = [profilesError, membError, bookError, sessError, inqError, payError].find(Boolean);
+    if (loadError) throw loadError;
+
     const { count: trainersCount } = await supabase
       .from('trainers')
       .select('*', { count: 'exact', head: true });
@@ -2205,7 +2200,6 @@ const loadStats = async () => {
     
     
     const activeUsers = profiles?.filter(p => !p.deleted).length || 0;
-    const totalUsers = profiles?.length || 0;
     
     const totalBookings = (bookings?.length || 0) + (sessions?.length || 0);
 
@@ -2358,7 +2352,7 @@ useEffect(() => {
 
   checkAuth();
 
-  const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+  const { data: authListener } = supabase.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_OUT') {
       setAdminUser(null);
     }

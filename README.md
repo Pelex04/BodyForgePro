@@ -64,7 +64,8 @@ Do these in order.
 
 ## Notes
 
-- Card payments are switched off until they are rebuilt on the server.
+- Card payments are removed for now. When they come back they must be
+  charged and confirmed on the server, the same way mobile money is.
 - Review the migrations before applying them. They assume the tables
   `payments`, `user_memberships`, `class_bookings`, `trainer_sessions`,
   `notifications`, `profiles` and `admin_users` (keyed by `id`).

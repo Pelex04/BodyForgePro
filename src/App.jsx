@@ -1,6 +1,3 @@
-/* eslint-disable no-unused-vars */
-
-/* eslint-disable react-hooks/rules-of-hooks */
 
 import React, {
   Suspense,
@@ -31,13 +28,6 @@ import {
   Smartphone,
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
-import { loadStripe } from "@stripe/stripe-js";
-import {
-  Elements,
-  CardElement,
-  useStripe,
-  useElements,
-} from "@stripe/react-stripe-js";
 
 import Turnstile from "./components/Turnstile";
 import { turnstileEnabled } from "./lib/captcha";
@@ -64,10 +54,6 @@ const createNotification = async (userId, type, title, message, relatedId = null
   }
 };
 
-const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
-const stripePromise = stripePublishableKey
-  ? loadStripe(stripePublishableKey)
-  : null;
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -204,9 +190,7 @@ useEffect(() => {
           loadUnreadCount();
         }
       )
-      .subscribe((status) => {
-       
-      });
+      .subscribe();
 
     return () => {
       subscription.unsubscribe();
@@ -1318,9 +1302,7 @@ useEffect(() => {
           }
         }
       )
-      .subscribe((status) => {
-       
-      });
+      .subscribe();
 
     return () => {
       subscription.unsubscribe();
@@ -1696,68 +1678,6 @@ const LoadingSpinner = ({ size = "md" }) => {
     </div>
   );
 };
-const StripeCardForm = ({ onSuccess, amount, processing, setProcessing }) => {
-  const stripe = useStripe();
-  const elements = useElements();
-  const [error, setError] = useState(null);
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!stripe || !elements) return;
-    setProcessing(true);
-    setError(null);
-
-    const cardElement = elements.getElement(CardElement);
-    const { error: stripeError, paymentMethod } =
-      await stripe.createPaymentMethod({
-        type: "card",
-        card: cardElement,
-      });
-
-    if (stripeError) {
-      setError(stripeError.message);
-      setProcessing(false);
-      return;
-    }
-
-    onSuccess(paymentMethod);
-  };
-  return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="bg-black border-2 border-zinc-700 rounded-lg p-4 focus-within:border-red-500 transition-colors">
-        <CardElement
-          options={{
-            style: {
-              base: {
-                fontSize: "16px",
-                color: "#fff",
-                "::placeholder": { color: "#6b7280" },
-              },
-              invalid: { color: "#ef4444" },
-            },
-          }}
-        />
-      </div>
-      {error && <p className="text-red-400 text-sm">{error}</p>}
-      <button
-        type="submit"
-        disabled={!stripe || processing}
-        className="w-full bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white py-4 rounded-lg font-black uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center justify-center space-x-2 shadow-lg shadow-red-500/30"
-      >
-        {processing ? (
-          <>
-            <LoadingSpinner size="sm" />
-            <span className="ml-2">PROCESSING</span>
-          </>
-        ) : (
-          <>
-            <Lock className="w-5 h-5" />
-            <span>PAY MWK {amount.toLocaleString()}</span>
-          </>
-        )}
-      </button>
-    </form>
-  );
-};
 const PaymentModal = ({
   isOpen,
   onClose,
@@ -1767,7 +1687,6 @@ const PaymentModal = ({
   type,
   itemId,
   showToast,
-  user,
 }) => {
   const [paymentData, setPaymentData] = useState({
     phoneNumber: "",
@@ -2228,7 +2147,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess, showToast }) => {
        
         
 
-        const { data: existingProfile, error: profileCheckError } =
+        const { data: existingProfile } =
           await supabase
             .from("profiles")
             .select("id, email, deleted, deleted_at")
@@ -2588,18 +2507,6 @@ function PublicSite() {
       setIsResetPassword(true);
     }
   }, []);
-  useEffect(() => {
-    const checkSupabaseConfig = async () => {
-      
-
-      
-      const { data, error } = await supabase.auth.getSession();
-      
-    };
-
-    checkSupabaseConfig();
-  }, []);
-
   const refreshMembership = useCallback(async () => {
     if (!user) {
       setUserMembership(null);
@@ -2651,8 +2558,7 @@ useEffect(() => {
       } else {
         setUser(null);
       }
-    } catch (err) {
-      
+    } catch {
       setUser(null);
     } finally {
       setLoading(false);
