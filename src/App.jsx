@@ -2,7 +2,14 @@
 
 /* eslint-disable react-hooks/rules-of-hooks */
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, {
+  Suspense,
+  lazy,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+} from "react";
 import { startPayment, waitForPayment } from "./lib/payments";
 import {
   Menu,
@@ -31,7 +38,6 @@ import {
   useStripe,
   useElements,
 } from "@stripe/react-stripe-js";
-import AdminApp from "./AdminApp";
 
 import Turnstile from "./components/Turnstile";
 import { turnstileEnabled } from "./lib/captcha";
@@ -2568,7 +2574,7 @@ const ResetPasswordPage = ({ showToast }) => {
     </div>
   );
 };
-export default function App() {
+function PublicSite() {
   const [user, setUser] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -2619,9 +2625,6 @@ export default function App() {
       setUserMembership(null);
     }
   }, [user, refreshMembership]);
-  if (window.location.pathname === "/admin") {
-    return <AdminApp />;
-  }
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -2828,4 +2831,25 @@ useEffect(() => {
       <Footer />
     </div>
   );
+}
+
+// The admin dashboard is loaded only on /admin, so regular visitors never
+// download it and the public site's effects do not run there.
+const AdminApp = lazy(() => import("./AdminApp"));
+
+export default function App() {
+  if (window.location.pathname === "/admin") {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen bg-black flex items-center justify-center">
+            <LoadingSpinner />
+          </div>
+        }
+      >
+        <AdminApp />
+      </Suspense>
+    );
+  }
+  return <PublicSite />;
 }
