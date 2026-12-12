@@ -33,7 +33,8 @@ import {
 } from "@stripe/react-stripe-js";
 import AdminApp from "./AdminApp";
 
-import ReCAPTCHA from "react-google-recaptcha";
+import Turnstile from "./components/Turnstile";
+import { turnstileEnabled } from "./lib/captcha";
 
 const createNotification = async (userId, type, title, message, relatedId = null, relatedType = null) => {
   try {
@@ -1976,6 +1977,7 @@ const ForgotPasswordModal = ({ isOpen, onClose, showToast }) => {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
+  const captchaRef = useRef(null);
 
   useEffect(() => {
     document.body.style.overflow = isOpen ? "hidden" : "unset";
@@ -1992,11 +1994,17 @@ const ForgotPasswordModal = ({ isOpen, onClose, showToast }) => {
       return;
     }
 
+    if (turnstileEnabled && !captchaRef.current?.getToken()) {
+      showToast("Please complete the security check", "warning");
+      return;
+    }
+
     setLoading(true);
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}/reset-password`,
+        captchaToken: captchaRef.current?.getToken(),
       });
 
       if (error) {
@@ -2024,6 +2032,7 @@ const ForgotPasswordModal = ({ isOpen, onClose, showToast }) => {
       );
     } finally {
       setLoading(false);
+      captchaRef.current?.reset();
     }
   };
 
@@ -2066,6 +2075,10 @@ const ForgotPasswordModal = ({ isOpen, onClose, showToast }) => {
                   required
                   className="w-full px-4 py-3 bg-black border-2 border-zinc-700 rounded-lg text-white focus:border-red-500 focus:outline-none transition-colors"
                 />
+              </div>
+
+              <div className="flex justify-center">
+                <Turnstile ref={captchaRef} />
               </div>
 
               <button
@@ -2118,7 +2131,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess, showToast }) => {
   });
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
-  const recaptchaRef = useRef(null);
+  const captchaRef = useRef(null);
   useEffect(() => {
     document.body.style.overflow = isOpen ? "hidden" : "unset";
     return () => (document.body.style.overflow = "unset");
@@ -2144,9 +2157,8 @@ const AuthModal = ({ isOpen, onClose, onSuccess, showToast }) => {
       }
     }
 
-    const token = recaptchaRef.current?.getValue();
-    if (!token) {
-      newErrors.recaptcha = "Please confirm you are not a robot";
+    if (turnstileEnabled && !captchaRef.current?.getToken()) {
+      newErrors.captcha = "Please complete the security check";
     }
 
     setErrors(newErrors);
@@ -2163,6 +2175,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess, showToast }) => {
         const { data, error } = await supabase.auth.signInWithPassword({
           email: formData.email,
           password: formData.password,
+          options: { captchaToken: captchaRef.current?.getToken() },
         });
 
         if (error) {
@@ -2248,6 +2261,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess, showToast }) => {
               phone: formData.phone,
             },
             emailRedirectTo: `${window.location.origin}`,
+            captchaToken: captchaRef.current?.getToken(),
           },
         });
 
@@ -2321,7 +2335,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess, showToast }) => {
       showToast(errorMessage || "Authentication failed", "error");
     } finally {
       setLoading(false);
-      recaptchaRef.current?.reset();
+      captchaRef.current?.reset();
     }
   };
   return (
@@ -2446,14 +2460,11 @@ const AuthModal = ({ isOpen, onClose, onSuccess, showToast }) => {
               </div>
             )}
             <div className="mt-4 flex justify-center">
-              <ReCAPTCHA
-                sitekey="6Leu1xksAAAAAAAcZG-4IYM3eyy5v4O3td8GMiEV"
-                ref={recaptchaRef}
-              />
+              <Turnstile ref={captchaRef} />
             </div>
-            {errors.recaptcha && (
+            {errors.captcha && (
               <p className="text-red-400 text-xs mt-1 text-center">
-                {errors.recaptcha}
+                {errors.captcha}
               </p>
             )}
 
