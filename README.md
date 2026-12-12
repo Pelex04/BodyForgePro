@@ -1,18 +1,70 @@
-# React + Vite
+# BodyForge Pro
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Gym website and admin dashboard. React, Vite and Tailwind on the front end,
+Supabase for the database, auth and server functions, PayChangu for mobile
+money payments.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+```bash
+npm install
+cp .env.example .env   # then fill in the values
+npm run dev
+```
 
-## React Compiler
+Other scripts: `npm run build`, `npm run lint`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Server functions
 
-## Expanding the ESLint configuration
+All functions live in `supabase/functions`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
-# BodyForgePro
-BodyForge – a modern React gym platform with user auth, class &amp; trainer management, and secure payments via Stripe &amp; mobile money.
+| Function | Who can call it | What it does |
+| --- | --- | --- |
+| `start-payment` | Logged in member | Looks up the real price and starts a mobile money charge |
+| `check-payment` | Logged in member | Asks PayChangu for the status, then creates the membership or booking once paid |
+| `paychangu-webhook` | PayChangu | Same as above, triggered by PayChangu. Verifies the signature |
+| `send-email` | Admin | Sends branded emails through Brevo |
+| `delete-user` | Admin | Archives a member's payments, then deletes their data and login |
+
+The browser never sets a price or a payment status.
+
+### Secrets
+
+```bash
+supabase secrets set \
+  PAYCHANGU_SECRET_KEY=... \
+  PAYCHANGU_WEBHOOK_SECRET=... \
+  BREVO_API_KEY=... \
+  SENDER_EMAIL=you@yourdomain.com \
+  SENDER_NAME=BodyForge
+```
+
+Optional: `SUPPORT_EMAIL`, `ALLOWED_ORIGIN` (your site URL),
+`CLASS_BOOKING_PRICE` and `TRAINER_SESSION_PRICE` (MWK, defaults 15000 and
+25000), `PAYCHANGU_AIRTEL_REF_ID` and `PAYCHANGU_TNM_REF_ID` (only if the
+operator lookup fails).
+
+## Deploying
+
+Do these in order.
+
+1. Deploy the functions:
+   `supabase functions deploy start-payment check-payment paychangu-webhook send-email delete-user`
+2. In the PayChangu dashboard, set the webhook URL to
+   `https://<project-ref>.supabase.co/functions/v1/paychangu-webhook` and
+   copy its secret into `PAYCHANGU_WEBHOOK_SECRET`.
+3. Deploy the front end.
+4. Apply the migrations in `supabase/migrations` (`supabase db push`). The
+   first one stops browsers from writing payments and memberships, so it must
+   come after steps 1 to 3.
+5. In the Supabase dashboard, Auth settings:
+   - set the minimum password length to 8
+   - turn on captcha protection with Cloudflare Turnstile and add the secret,
+     then set `VITE_TURNSTILE_SITE_KEY` and redeploy the front end.
+
+## Notes
+
+- Card payments are switched off until they are rebuilt on the server.
+- Review the migrations before applying them. They assume the tables
+  `payments`, `user_memberships`, `class_bookings`, `trainer_sessions`,
+  `notifications`, `profiles` and `admin_users` (keyed by `id`).
