@@ -7,5 +7,10 @@ export default defineConfig({
   base: './',
   server:{
     host:true,
-  }
+  },
+  test: {
+    environment: 'jsdom',
+    include: ['src/**/*.test.{js,jsx}'],
+    setupFiles: ['./src/test/setup.js'],
+  },
 })
