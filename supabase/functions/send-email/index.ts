@@ -3,9 +3,9 @@
 //
 // Required secrets:   BREVO_API_KEY, SENDER_EMAIL
 // Optional secrets:   SENDER_NAME (default "BodyForge"), SUPPORT_EMAIL, ALLOWED_ORIGIN
-// Provided by Supabase automatically: SUPABASE_URL, SUPABASE_ANON_KEY
+// Provided by Supabase automatically: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
 
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { getAdminUser } from "../_shared/auth.ts";
 
 const MAX_SUBJECT_LENGTH = 200;
 const MAX_BODY_LENGTH = 10000;
@@ -35,31 +35,6 @@ const escapeHtml = (value: string) =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
-async function requireAdmin(req: Request): Promise<boolean> {
-  const authHeader = req.headers.get("Authorization");
-  if (!authHeader) return false;
-
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  if (!supabaseUrl || !anonKey) return false;
-
-  // Act as the caller so row level security applies to the lookup.
-  const client = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: authHeader } },
-  });
-
-  const { data: userData, error: userError } = await client.auth.getUser();
-  if (userError || !userData?.user) return false;
-
-  const { data: adminRow, error: adminError } = await client
-    .from("admin_users")
-    .select("id")
-    .eq("id", userData.user.id)
-    .maybeSingle();
-
-  return !adminError && !!adminRow;
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -70,7 +45,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    if (!(await requireAdmin(req))) {
+    if (!(await getAdminUser(req))) {
       return json({ success: false, error: "Not authorized" }, 403);
     }
 
