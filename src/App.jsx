@@ -23,7 +23,7 @@ import {
   Shield,
   Smartphone,
 } from "lucide-react";
-import { createClient } from "@supabase/supabase-js";
+import { supabase } from "./lib/supabase";
 import { loadStripe } from "@stripe/stripe-js";
 import {
   Elements,
@@ -57,11 +57,6 @@ const createNotification = async (userId, type, title, message, relatedId = null
     return { success: false, error: err.message };
   }
 };
-
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
 const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = stripePublishableKey
