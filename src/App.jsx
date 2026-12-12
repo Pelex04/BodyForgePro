@@ -31,6 +31,7 @@ import { supabase } from "./lib/supabase";
 
 import Turnstile from "./components/Turnstile";
 import { turnstileEnabled } from "./lib/captcha";
+import { useDialog } from "./hooks/useDialog";
 
 const createNotification = async (userId, type, title, message, relatedId = null, relatedType = null) => {
   try {
@@ -86,6 +87,7 @@ const Toast = ({ message, type, onClose }) => {
       <p className="text-xs sm:text-sm flex-1 leading-tight">{message}</p>
       <button
         onClick={onClose}
+        aria-label="Dismiss notification"
         className="flex-shrink-0 hover:bg-white/20 rounded p-1 transition-colors"
       >
         <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
@@ -96,7 +98,11 @@ const Toast = ({ message, type, onClose }) => {
 
 const ToastContainer = ({ toasts, removeToast }) => {
   return (
-    <div className="fixed top-16 sm:top-20 left-2 right-2 sm:left-auto sm:right-4 z-[120] space-y-2 sm:space-y-3 pointer-events-none">
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed top-16 sm:top-20 left-2 right-2 sm:left-auto sm:right-4 z-[120] space-y-2 sm:space-y-3 pointer-events-none"
+    >
       <div className="pointer-events-auto space-y-2 sm:space-y-3">
         {toasts.map((toast) => (
           <Toast
@@ -264,6 +270,8 @@ useEffect(() => {
           <button
             className="md:hidden text-white"
             onClick={() => setIsMenuOpen(!isMenuOpen)}
+            aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={isMenuOpen}
           >
             {isMenuOpen ? (
               <X className="w-6 h-6" />
@@ -1696,6 +1704,7 @@ const PaymentModal = ({
   const [statusText, setStatusText] = useState("");
   const [errors, setErrors] = useState({});
   const cancelledRef = useRef(false);
+  const dialogRef = useDialog(isOpen && !processing, onClose);
   useEffect(() => {
     cancelledRef.current = false;
     return () => {
@@ -1772,11 +1781,16 @@ const PaymentModal = ({
     }
   };
   return (
-    <div className="fixed inset-0 bg-black/95 z-[110] flex items-center justify-center p-4 backdrop-blur-md overflow-y-auto">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Payment"
+      className="fixed inset-0 bg-black/95 z-[110] flex items-center justify-center p-4 backdrop-blur-md overflow-y-auto">
       <div className="bg-gradient-to-br from-zinc-900 to-black rounded-2xl p-8 max-w-lg w-full relative border border-zinc-800 shadow-2xl my-8">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors"
+          aria-label="Close" className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors"
         >
           <X className="w-6 h-6" />
         </button>
@@ -1898,6 +1912,7 @@ const ForgotPasswordModal = ({ isOpen, onClose, showToast }) => {
   const [loading, setLoading] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const captchaRef = useRef(null);
+  const dialogRef = useDialog(isOpen, onClose);
 
   useEffect(() => {
     document.body.style.overflow = isOpen ? "hidden" : "unset";
@@ -1957,11 +1972,16 @@ const ForgotPasswordModal = ({ isOpen, onClose, showToast }) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/95 z-[101] flex items-center justify-center p-4 backdrop-blur-md overflow-y-auto">
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Reset password"
+      className="fixed inset-0 bg-black/95 z-[101] flex items-center justify-center p-4 backdrop-blur-md overflow-y-auto">
       <div className="bg-gradient-to-br from-zinc-900 to-black rounded-2xl p-8 max-w-md w-full relative border border-zinc-800 shadow-2xl my-8">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors"
+          aria-label="Close" className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors"
         >
           <X className="w-6 h-6" />
         </button>
@@ -2052,6 +2072,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess, showToast }) => {
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState({});
   const captchaRef = useRef(null);
+  const dialogRef = useDialog(isOpen && !showForgotPassword, onClose);
   useEffect(() => {
     document.body.style.overflow = isOpen ? "hidden" : "unset";
     return () => (document.body.style.overflow = "unset");
@@ -2266,11 +2287,16 @@ const AuthModal = ({ isOpen, onClose, onSuccess, showToast }) => {
         onClose={() => setShowForgotPassword(false)}
         showToast={showToast}
       />
-      <div className="fixed inset-0 bg-black/95 z-[100] flex items-center justify-center p-4 backdrop-blur-md overflow-y-auto">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={isLogin ? "Log in" : "Sign up"}
+        className="fixed inset-0 bg-black/95 z-[100] flex items-center justify-center p-4 backdrop-blur-md overflow-y-auto">
         <div className="bg-gradient-to-br from-zinc-900 to-black rounded-2xl p-8 max-w-md w-full relative border border-zinc-800 shadow-2xl my-8">
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors"
+            aria-label="Close" className="absolute top-4 right-4 text-gray-400 hover:text-white transition-colors"
           >
             <X className="w-6 h-6" />
           </button>
