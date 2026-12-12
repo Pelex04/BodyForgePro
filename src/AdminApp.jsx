@@ -544,8 +544,9 @@ const deleteUserPermanently = async (userId, userEmail) => {
     `This includes:\n` +
     `- Profile information\n` +
     `- All bookings and sessions\n` +
-    `- Payment records\n` +
-    `- Membership data\n\n` +
+    `- Membership data\n` +
+    `- Their login account\n\n` +
+    `Payment records are archived for accounting.\n` +
     `This action CANNOT be undone!\n\n` +
     `Type "${confirmText}" to confirm:`
   );
@@ -558,83 +559,30 @@ const deleteUserPermanently = async (userId, userEmail) => {
  
 
   try {
-   
-    const { data: adminData, error: adminError } = await supabase
-      .from('admin_users')
-      .delete()
-      .eq('user_id', userId)
-      .select();
-    
-    
+    const { data, error } = await supabase.functions.invoke('delete-user', {
+      body: { userId },
+    });
 
-    
-    const { data: bookingsData, error: bookingsError } = await supabase
-      .from('class_bookings')
-      .delete()
-      .eq('user_id', userId)
-      .select();
-    
-   
-    if (bookingsError) throw bookingsError;
-
-    
-    const { data: sessionsData, error: sessionsError } = await supabase
-      .from('trainer_sessions')
-      .delete()
-      .eq('user_id', userId)
-      .select();
-    
-   
-    if (sessionsError) throw sessionsError;
-
-   
-    const { data: paymentsData, error: paymentsError } = await supabase
-      .from('payments')
-      .delete()
-      .eq('user_id', userId)
-      .select();
-    
-    
-    if (paymentsError) throw paymentsError;
-
-    
-    const { data: membershipsData, error: membershipsError } = await supabase
-      .from('user_memberships')
-      .delete()
-      .eq('user_id', userId)
-      .select();
-    
-    
-    if (membershipsError) throw membershipsError;
-    
-
-    const { data: profileData, error: profileError } = await supabase
-      .from('profiles')
-      .delete()
-      .eq('id', userId)
-      .select();
-
-    
-    if (profileError) throw profileError;
-
-    if (!profileData || profileData.length === 0) {
-      throw new Error('Profile was not deleted - check RLS policies');
+    if (error) {
+      let message = error.message;
+      try {
+        const body = await error.context?.json?.();
+        if (body?.error) message = body.error;
+      } catch {
+        // keep the generic message
+      }
+      throw new Error(message);
     }
+    if (!data?.success) throw new Error(data?.error || 'Delete failed');
 
-    showToast('User permanently deleted successfully', 'success');
-    
-
+    showToast('User deleted successfully', 'success');
     setShowUserDetails(false);
     setSelectedUser(null);
-    
- 
     await loadUsers();
-    
   } catch (err) {
-    
     showToast(`Delete failed: ${err.message}`, 'error');
   }
-};  
+};
   const deactivateMembership = async (userId, membershipId) => {
   if (!confirm('Are you sure you want to deactivate this membership?')) return;
   
