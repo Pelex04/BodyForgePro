@@ -26,3 +26,20 @@ export async function getUser(req: Request) {
   if (error || !data?.user) return null;
   return data.user;
 }
+
+/**
+ * Resolves the logged in user only if they are an admin
+ * (a row with their id exists in public.admin_users).
+ */
+export async function getAdminUser(req: Request) {
+  const user = await getUser(req);
+  if (!user) return null;
+
+  const { data, error } = await serviceClient()
+    .from("admin_users")
+    .select("id")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  return !error && data ? user : null;
+}
