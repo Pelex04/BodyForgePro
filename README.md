@@ -12,7 +12,31 @@ cp .env.example .env   # then fill in the values
 npm run dev
 ```
 
-Other scripts: `npm run build`, `npm run lint`.
+Other scripts: `npm run build`, `npm run lint`, `npm test`.
+
+## Project layout
+
+```
+src/
+  App.jsx            picks the public site or the admin dashboard
+  PublicSite.jsx     the public site
+  AdminApp.jsx       the admin dashboard (loaded only on /admin)
+  sections/          landing page sections (classes, trainers, memberships...)
+  modals/            login, forgot password, payment
+  components/        shared pieces (toasts, navigation, confirm dialog...)
+  admin/             admin pages, components and email helpers
+  hooks/ lib/        shared hooks and plain helpers
+supabase/
+  functions/         server functions
+  migrations/        database changes
+tests/               server helper tests (node)
+```
+
+## Tests
+
+`npm test` runs the server helper tests (phone validation, webhook
+signatures) and the interface tests (vitest, with a fake Supabase client).
+CI runs lint, tests and the build on every push.
 
 ## Server functions
 
@@ -54,9 +78,10 @@ Do these in order.
    `https://<project-ref>.supabase.co/functions/v1/paychangu-webhook` and
    copy its secret into `PAYCHANGU_WEBHOOK_SECRET`.
 3. Deploy the front end.
-4. Apply the migrations in `supabase/migrations` (`supabase db push`). The
-   first one stops browsers from writing payments and memberships, so it must
-   come after steps 1 to 3.
+4. Apply the migrations in `supabase/migrations` (`supabase db push`). They
+   are named in order. The first one stops browsers from writing payments and
+   memberships, so it must come after steps 1 to 3. The admin dashboard
+   needs the third one for its numbers.
 5. In the Supabase dashboard, Auth settings:
    - set the minimum password length to 8
    - turn on captcha protection with Cloudflare Turnstile and add the secret,
