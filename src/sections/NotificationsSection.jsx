@@ -8,8 +8,10 @@ import {
   Mail,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { useConfirm } from '../hooks/useConfirm';
 
 export const NotificationsSection = ({ user, showToast }) => {
+  const confirm = useConfirm();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all'); 
@@ -124,7 +126,13 @@ useEffect(() => {
   };
 
   const clearAllNotifications = async () => {
-    if (!confirm('Are you sure you want to delete all notifications?')) return;
+    const ok = await confirm({
+      title: 'Delete notifications',
+      message: 'Are you sure you want to delete all notifications?',
+      confirmLabel: 'Delete all',
+      danger: true,
+    });
+    if (!ok) return;
 
     try {
       const { error } = await supabase

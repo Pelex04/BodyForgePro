@@ -7,8 +7,10 @@ import { createNotification } from '../../lib/notifications';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
 import { sendBookingEmail } from '../lib/emails';
+import { useConfirm } from '../../hooks/useConfirm';
 
 export const BookingsManagement = ({ showToast }) => {
+  const confirm = useConfirm();
   const [bookings, setBookings] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -54,7 +56,13 @@ useEffect(() => {
   };
 }, []);
 const deleteBooking = async (id, type) => {
-  if (!confirm('Are you sure you want to permanently delete this booking?')) return;
+  const ok = await confirm({
+    title: 'Delete booking',
+    message: 'Are you sure you want to permanently delete this booking?',
+    confirmLabel: 'Delete',
+    danger: true,
+  });
+  if (!ok) return;
 
   try {
     const table = type === 'class' ? 'class_bookings' : 'trainer_sessions';

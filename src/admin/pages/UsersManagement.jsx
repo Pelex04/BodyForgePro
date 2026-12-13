@@ -11,8 +11,10 @@ import { createNotification } from '../../lib/notifications';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
 import { sendMembershipEmail } from '../lib/emails';
+import { useConfirm } from '../../hooks/useConfirm';
 
 export const UsersManagement = ({ showToast }) => {
+  const confirm = useConfirm();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -109,7 +111,13 @@ export const UsersManagement = ({ showToast }) => {
 
   
 const disableUser = async (userId, userEmail) => {
-  if (!confirm(`Are you sure you want to disable ${userEmail}? They will be immediately logged out and unable to access their account.`)) return;
+  const ok = await confirm({
+    title: 'Disable account',
+    message: `Disable ${userEmail}? They will be immediately logged out and unable to access their account.`,
+    confirmLabel: 'Disable',
+    danger: true,
+  });
+  if (!ok) return;
 
   try {
     
@@ -136,7 +144,12 @@ const disableUser = async (userId, userEmail) => {
 
 
 const enableUser = async (userId, userEmail) => {
-  if (!confirm(`Reactivate account for ${userEmail}?`)) return;
+  const ok = await confirm({
+    title: 'Reactivate account',
+    message: `Reactivate the account for ${userEmail}?`,
+    confirmLabel: 'Reactivate',
+  });
+  if (!ok) return;
 
   try {
     const { error } = await supabase
@@ -158,25 +171,23 @@ const enableUser = async (userId, userEmail) => {
 };
 
 const deleteUserPermanently = async (userId, userEmail) => {
-  const confirmText = `DELETE`;
-  const userInput = prompt(
-    ` WARNING: This will PERMANENTLY delete all data for ${userEmail}\n\n` +
-    `This includes:\n` +
-    `- Profile information\n` +
-    `- All bookings and sessions\n` +
-    `- Membership data\n` +
-    `- Their login account\n\n` +
-    `Payment records are archived for accounting.\n` +
-    `This action CANNOT be undone!\n\n` +
-    `Type "${confirmText}" to confirm:`
-  );
-
-  if (userInput !== confirmText) {
+  const ok = await confirm({
+    title: 'Permanently delete user',
+    message:
+      `This will permanently delete all data for ${userEmail}:\n\n` +
+      `- Profile information\n` +
+      `- All bookings and sessions\n` +
+      `- Membership data\n` +
+      `- Their login account\n\n` +
+      `Payment records are archived for accounting. This cannot be undone.`,
+    confirmLabel: 'Delete forever',
+    danger: true,
+    requireText: 'DELETE',
+  });
+  if (!ok) {
     showToast('Deletion cancelled', 'error');
     return;
   }
-
- 
 
   try {
     const { data, error } = await supabase.functions.invoke('delete-user', {
@@ -204,7 +215,13 @@ const deleteUserPermanently = async (userId, userEmail) => {
   }
 };
   const deactivateMembership = async (userId, membershipId) => {
-  if (!confirm('Are you sure you want to deactivate this membership?')) return;
+  const ok = await confirm({
+    title: 'Deactivate membership',
+    message: 'Are you sure you want to deactivate this membership?',
+    confirmLabel: 'Deactivate',
+    danger: true,
+  });
+  if (!ok) return;
   
   try {
     

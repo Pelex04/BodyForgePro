@@ -8,8 +8,10 @@ import { createNotification } from '../../lib/notifications';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
 import { sendInquiryResponseEmail } from '../lib/emails';
+import { useConfirm } from '../../hooks/useConfirm';
 
 export const InquiriesManagement = ({ showToast }) => {
+  const confirm = useConfirm();
   const [inquiries, setInquiries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedInquiry, setSelectedInquiry] = useState(null);
@@ -20,7 +22,13 @@ export const InquiriesManagement = ({ showToast }) => {
   }, []);
 
 const deleteInquiry = async (id) => {
-  if (!confirm('Are you sure you want to permanently delete this inquiry?')) return;
+  const ok = await confirm({
+    title: 'Delete inquiry',
+    message: 'Are you sure you want to permanently delete this inquiry?',
+    confirmLabel: 'Delete',
+    danger: true,
+  });
+  if (!ok) return;
 
   try {
     const { error } = await supabase

@@ -7,8 +7,10 @@ import {
 import { supabase } from '../../lib/supabase';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
+import { useConfirm } from '../../hooks/useConfirm';
 
 export const TrainersManagement = ({ showToast }) => {
+  const confirm = useConfirm();
   const [trainers, setTrainers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAddTrainer, setShowAddTrainer] = useState(false);
@@ -58,7 +60,13 @@ export const TrainersManagement = ({ showToast }) => {
   };
 
   const handleDeleteTrainer = async (id) => {
-    if (!confirm('Are you sure you want to delete this trainer?')) return;
+    const ok = await confirm({
+      title: 'Delete trainer',
+      message: 'Are you sure you want to delete this trainer?',
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
 
     try {
       const { error } = await supabase

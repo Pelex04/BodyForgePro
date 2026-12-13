@@ -6,8 +6,10 @@ import {
 import { supabase } from '../../lib/supabase';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
+import { useConfirm } from '../../hooks/useConfirm';
 
 export const ClassesManagement = ({ showToast }) => {
+  const confirm = useConfirm();
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAddClass, setShowAddClass] = useState(false);
@@ -57,7 +59,13 @@ export const ClassesManagement = ({ showToast }) => {
   };
 
   const handleDeleteClass = async (id) => {
-    if (!confirm('Are you sure you want to delete this class?')) return;
+    const ok = await confirm({
+      title: 'Delete class',
+      message: 'Are you sure you want to delete this class?',
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
 
     try {
       const { error } = await supabase
