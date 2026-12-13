@@ -173,10 +173,6 @@ export const ClassesSection = ({
     );
   }
 
-  if (!user) {
-    return null;
-  }
-
   const limits = getMembershipLimits();
 
   return (
@@ -244,17 +240,20 @@ export const ClassesSection = ({
                   <button
                     onClick={() => handleBookClass(cls)}
                     disabled={
-                      !userMembership || bookingQuotas.classes >= limits.classes
+                      !!user &&
+                      (!userMembership || bookingQuotas.classes >= limits.classes)
                     }
                     className={`w-full py-3 rounded-lg font-bold text-sm uppercase tracking-wider transition-all shadow-lg ${
-                      !userMembership
+                      user && !userMembership
                         ? "bg-gray-600 text-gray-300 cursor-not-allowed"
-                        : bookingQuotas.classes >= limits.classes
+                        : user && bookingQuotas.classes >= limits.classes
                         ? "bg-gray-600 text-gray-300 cursor-not-allowed"
                         : "bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white shadow-red-500/30"
                     }`}
                   >
-                    {!userMembership
+                    {!user
+                      ? "LOG IN TO BOOK"
+                      : !userMembership
                       ? "MEMBERSHIP REQUIRED"
                       : bookingQuotas.classes >= limits.classes
                       ? "QUOTA REACHED"

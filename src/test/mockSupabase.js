@@ -1,9 +1,17 @@
 // A stand-in for the Supabase client. Every query resolves to an empty
 // result, nobody is logged in, and realtime channels do nothing.
 
-const emptyResult = { data: [], error: null, count: 0 };
+const tables = {};
 
-function queryBuilder() {
+/** Lets a test decide what a table returns. Call with no rows to reset. */
+export function setTable(name, rows) {
+  if (rows) tables[name] = rows;
+  else delete tables[name];
+}
+
+function queryBuilder(table) {
+  const rows = tables[table] ?? [];
+  const emptyResult = { data: rows, error: null, count: rows.length };
   const builder = new Proxy(
     {},
     {
@@ -12,7 +20,7 @@ function queryBuilder() {
           return (resolve) => resolve(emptyResult);
         }
         if (prop === "single" || prop === "maybeSingle") {
-          return () => Promise.resolve({ data: null, error: null });
+          return () => Promise.resolve({ data: rows[0] ?? null, error: null });
         }
         return () => builder;
       },
@@ -32,7 +40,7 @@ const channel = {
 };
 
 export const supabase = {
-  from: () => queryBuilder(),
+  from: (table) => queryBuilder(table),
   channel: () => channel,
   removeChannel: () => {},
   functions: { invoke: async () => ({ data: null, error: null }) },
