@@ -15,6 +15,7 @@ import { GallerySection } from "./sections/GallerySection";
 import { MembershipSection } from "./sections/MembershipSection";
 import { NotificationsSection } from "./sections/NotificationsSection";
 import { TrainersSection } from "./sections/TrainersSection";
+import { fetchActiveMembership } from "./lib/memberships";
 
 export default function PublicSite() {
   const [user, setUser] = useState(null);
@@ -36,14 +37,7 @@ export default function PublicSite() {
       return;
     }
 
-    const { data: membership } = await supabase
-      .from("user_memberships")
-      .select("*, membership_plans(*)")
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .single();
+    const membership = await fetchActiveMembership(supabase, user.id);
 
     setUserMembership(membership || null);
   }, [user]);

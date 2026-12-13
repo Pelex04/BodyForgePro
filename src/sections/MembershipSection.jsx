@@ -4,6 +4,7 @@ import {
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { PaymentModal } from "../modals/PaymentModal";
+import { fetchActiveMembership } from "../lib/memberships";
 
 export const MembershipSection = ({
   user,
@@ -26,14 +27,7 @@ export const MembershipSection = ({
       if (plansData) setPlans(plansData);
 
       if (user) {
-        const { data: membership } = await supabase
-          .from("user_memberships")
-          .select("*, membership_plans(*)")
-          .eq("user_id", user.id)
-          .eq("status", "active")
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .single();
+        const membership = await fetchActiveMembership(supabase, user.id);
 
         if (membership) setUserMembership(membership);
       }
@@ -44,14 +38,7 @@ export const MembershipSection = ({
 
   const handlePaymentSuccess = async () => {
     // The membership is created on the server once the payment is confirmed.
-    const { data: membership } = await supabase
-      .from("user_memberships")
-      .select("*, membership_plans(*)")
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+    const membership = await fetchActiveMembership(supabase, user.id);
 
     showToast(`${selectedPlan.name} membership activated!`, "success");
     setUserMembership(membership ?? { membership_plans: selectedPlan });
