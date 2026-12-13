@@ -175,35 +175,32 @@ const loadBookings = async () => {
     if (sessionError) throw sessionError;
 
    
-    const bookingsWithEmails = await Promise.all(
-      (classBookings || []).map(async (booking) => {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('email')
-          .eq('id', booking.user_id)
-          .maybeSingle(); 
-        
-        return {
-          ...booking,
-          user_email: profile?.email || 'Unknown'
-        };
-      })
-    );
+    // One lookup for every user instead of one query per booking.
+    const userIds = [
+      ...new Set(
+        [...(classBookings || []), ...(trainerSessions || [])].map((b) => b.user_id)
+      ),
+    ];
 
-    const sessionsWithEmails = await Promise.all(
-      (trainerSessions || []).map(async (session) => {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('email')
-          .eq('id', session.user_id)
-          .maybeSingle(); 
-        
-        return {
-          ...session,
-          user_email: profile?.email || 'Unknown'
-        };
-      })
-    );
+    const emailById = {};
+    if (userIds.length > 0) {
+      const { data: profiles, error: profileError } = await supabase
+        .from('profiles')
+        .select('id, email')
+        .in('id', userIds);
+      if (profileError) throw profileError;
+      (profiles || []).forEach((p) => {
+        emailById[p.id] = p.email;
+      });
+    }
+
+    const withEmail = (row) => ({
+      ...row,
+      user_email: emailById[row.user_id] || 'Unknown',
+    });
+
+    const bookingsWithEmails = (classBookings || []).map(withEmail);
+    const sessionsWithEmails = (trainerSessions || []).map(withEmail);
 
     setBookings(bookingsWithEmails);
     setSessions(sessionsWithEmails);
