@@ -119,31 +119,6 @@ export const AuthModal = ({ isOpen, onClose, onSuccess, showToast }) => {
        
         
 
-        const { data: existingProfile } =
-          await supabase
-            .from("profiles")
-            .select("id, email, deleted, deleted_at")
-            .eq("email", formData.email)
-            .maybeSingle();
-
-        
-
-        if (existingProfile) {
-         
-          if (existingProfile.deleted) {
-            throw new Error(
-              "This email was previously registered but the account has been deleted. Please contact support at support@bodyforge.com to reactivate or use a different email."
-            );
-          }
-
-          throw new Error(
-            "This email is already registered. Please login instead or click 'Forgot Password' if you don't remember your password."
-          );
-        }
-
-        
-        
-
         const { data, error } = await supabase.auth.signUp({
           email: formData.email,
           password: formData.password,
