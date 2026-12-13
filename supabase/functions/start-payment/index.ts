@@ -49,6 +49,23 @@ Deno.serve(async (req) => {
 
     const admin = serviceClient();
 
+    if (type === "membership") {
+      const today = new Date().toISOString().split("T")[0];
+      const { data: current } = await admin
+        .from("user_memberships")
+        .select("id")
+        .eq("user_id", user.id)
+        .eq("status", "active")
+        .gte("end_date", today)
+        .limit(1);
+      if (current && current.length > 0) {
+        return json(
+          { success: false, error: "You already have an active membership" },
+          409,
+        );
+      }
+    }
+
     const amount = await priceFor(admin, type, itemId);
     if (amount === null) {
       return json({ success: false, error: "Item not found" }, 404);
