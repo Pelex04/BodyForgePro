@@ -30,71 +30,19 @@ export const Dashboard = ({ showToast }) => {
 
 const loadStats = async () => {
   try {
-    
-    const { data: profiles, error: profilesError } = await supabase
-      .from('profiles')
-      .select('id, deleted');
-
-   
-    const { data: memberships, error: membError } = await supabase
-      .from('user_memberships')
-      .select('*');
-
-   
-    const { data: bookings, error: bookError } = await supabase
-      .from('class_bookings')
-      .select('*');
-
-   
-    const { data: sessions, error: sessError } = await supabase
-      .from('trainer_sessions')
-      .select('*');
-
-    
-    const { data: inquiries, error: inqError } = await supabase
-      .from('contact_inquiries')
-      .select('*')
-      .eq('status', 'new');
-
-   
-    const { data: payments, error: payError } = await supabase
-      .from('payments')
-      .select('amount, status')
-      .eq('status', 'completed');
-
-   
-    const loadError = [profilesError, membError, bookError, sessError, inqError, payError].find(Boolean);
-    if (loadError) throw loadError;
-
-    const { count: trainersCount } = await supabase
-      .from('trainers')
-      .select('*', { count: 'exact', head: true });
-
-    
-    const { count: classesCount } = await supabase
-      .from('classes')
-      .select('*', { count: 'exact', head: true });
-
-   
-    const totalRevenue = payments?.reduce((sum, p) => sum + (Number(p.amount) || 0), 0) || 0;
-    const activeMembers = memberships?.filter(m => m.status === 'active').length || 0;
-    
-    
-    const activeUsers = profiles?.filter(p => !p.deleted).length || 0;
-    
-    const totalBookings = (bookings?.length || 0) + (sessions?.length || 0);
+    const { data, error } = await supabase.rpc('admin_dashboard_stats');
+    if (error) throw error;
 
     setStats({
-      totalUsers: activeUsers, 
-      activeMembers: activeMembers,
-      totalBookings: totalBookings,
-      totalRevenue: totalRevenue,
-      pendingInquiries: inquiries?.length || 0,
-      totalTrainers: trainersCount || 0,
-      totalClasses: classesCount || 0
+      totalUsers: Number(data.total_users) || 0,
+      activeMembers: Number(data.active_members) || 0,
+      totalBookings: Number(data.total_bookings) || 0,
+      totalRevenue: Number(data.total_revenue) || 0,
+      pendingInquiries: Number(data.pending_inquiries) || 0,
+      totalTrainers: Number(data.total_trainers) || 0,
+      totalClasses: Number(data.total_classes) || 0,
     });
   } catch (err) {
-   
     showToast(err.message, 'error');
   } finally {
     setLoading(false);
