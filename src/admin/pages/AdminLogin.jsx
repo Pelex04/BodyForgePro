@@ -1,25 +1,35 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Shield,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { LoadingSpinner } from '../components/LoadingSpinner';
+import Turnstile from '../../components/Turnstile';
+import { turnstileEnabled } from '../../lib/captcha';
 
 export const AdminLogin = ({ onLoginSuccess, showToast }) => {
   const [credentials, setCredentials] = useState({ email: '', password: '' });
   const [loading, setLoading] = useState(false);
+  const captchaRef = useRef(null);
 
  
 
  const handleLogin = async (e) => {
   e.preventDefault();
+
+  if (turnstileEnabled && !captchaRef.current?.getToken()) {
+    showToast('Please complete the security check', 'warning');
+    return;
+  }
+
   setLoading(true);
 
   try {
     
     const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
       email: credentials.email,
-      password: credentials.password
+      password: credentials.password,
+      options: { captchaToken: captchaRef.current?.getToken() },
     });
     
     if (authError) throw authError;
@@ -49,6 +59,7 @@ export const AdminLogin = ({ onLoginSuccess, showToast }) => {
     showToast(err.message, 'error');
   } finally {
     setLoading(false);
+    captchaRef.current?.reset();
   }
 };
 
@@ -87,6 +98,10 @@ export const AdminLogin = ({ onLoginSuccess, showToast }) => {
               placeholder="••••••••"
               required
             />
+          </div>
+
+          <div className="flex justify-center">
+            <Turnstile ref={captchaRef} />
           </div>
 
           <button
